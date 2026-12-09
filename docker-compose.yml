@@ -69,5 +69,18 @@ services:
       OFFSET_STORAGE_REPLICATION_FACTOR: 1
       STATUS_STORAGE_REPLICATION_FACTOR: 1
 
+  warehouse-db:
+    image: postgres:16
+    container_name: cdc-warehouse-db
+    environment:
+      POSTGRES_USER: ${WAREHOUSE_DB_USER}
+      POSTGRES_PASSWORD: ${WAREHOUSE_DB_PASSWORD}
+      POSTGRES_DB: ${WAREHOUSE_DB_NAME}
+    ports:
+      - "5436:5432"
+    volumes:
+      - warehouse-db-data:/var/lib/postgresql/data
+
 volumes:
   source-db-data:
+  warehouse-db-data:
