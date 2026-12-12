@@ -10,6 +10,7 @@ import os
 from collections import namedtuple
 from datetime import datetime, timedelta
 from decimal import Decimal
+import argparse
 
 import psycopg2
 from confluent_kafka import Consumer
@@ -169,6 +170,11 @@ def apply_current_state(cur, events):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--crash-after", type=int, default=0,
+                        help="TEST ONLY: hard-crash after N batches, between the DB commit and the Kafka commit")
+    args = parser.parse_args()
+    batches = 0
     conn = psycopg2.connect(**WAREHOUSE)
     consumer = Consumer({
         "bootstrap.servers": BOOTSTRAP,
@@ -202,6 +208,10 @@ def main():
                     new_log = cur.rowcount
                     upserted, deleted = apply_current_state(cur, events)
             conn.commit()                           # 1) log + current state saved together
+            batches += 1
+            if args.crash_after and batches >= args.crash_after:
+                print("SIMULATED CRASH: database committed, Kafka offset NOT committed")
+                os._exit(1)                         # dies instantly, like a power cut
             consumer.commit(asynchronous=False)     # 2) now move Kafka's bookmark
 
             print(f"{datetime.now():%H:%M:%S}  read {len(messages):>3}  log +{new_log:>3}  "
