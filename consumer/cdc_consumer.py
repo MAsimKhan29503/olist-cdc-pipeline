@@ -169,6 +169,27 @@ def apply_current_state(cur, events):
     return upserted, deleted
 
 
+HISTORY_COLS = ("customer_id, customer_unique_id, customer_zip_code_prefix, customer_city, "
+                "customer_state, valid_from, valid_to, is_current, _source_lsn")
+
+
+def refresh_customer_history(cur, events):
+    """Rebuild the SCD2 versions of every customer touched by this batch, from the change log."""
+    ids = set()
+    for ev in events:
+        if ev.table != "customers":
+            continue
+        row = ev.before if ev.op == "d" else ev.after
+        ids.add(row["customer_id"])
+    if not ids:
+        return 0
+    ids = sorted(ids)
+    cur.execute("DELETE FROM cdc.dim_customers_history WHERE customer_id = ANY(%s)", (ids,))
+    cur.execute(
+        f"INSERT INTO cdc.dim_customers_history ({HISTORY_COLS}) "
+        f"SELECT {HISTORY_COLS} FROM cdc.derive_customer_history(%s::text[])", (ids,))
+    return len(ids)
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--crash-after", type=int, default=0,
@@ -200,13 +221,14 @@ def main():
                 if ev is not None:
                     events.append(ev)
 
-            new_log = upserted = deleted = 0
+            new_log = upserted = deleted = refreshed = 0
             if events:
                 with conn.cursor() as cur:
                     execute_values(cur, LOG_INSERT_SQL, [to_log_row(e) for e in events],
                                    template=LOG_TEMPLATE, page_size=len(events))
                     new_log = cur.rowcount
                     upserted, deleted = apply_current_state(cur, events)
+                    refreshed = refresh_customer_history(cur, events)
             conn.commit()                           # 1) log + current state saved together
             batches += 1
             if args.crash_after and batches >= args.crash_after:
@@ -215,7 +237,8 @@ def main():
             consumer.commit(asynchronous=False)     # 2) now move Kafka's bookmark
 
             print(f"{datetime.now():%H:%M:%S}  read {len(messages):>3}  log +{new_log:>3}  "
-                  f"state: {upserted:>3} upserted, {deleted:>2} deleted")
+              f"state: {upserted:>3} upserted, {deleted:>2} deleted  "
+              f"history: {refreshed:>3} customers refreshed")
     except KeyboardInterrupt:
         print("\nStopping...")
     finally:
