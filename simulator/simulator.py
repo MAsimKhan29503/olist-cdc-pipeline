@@ -60,8 +60,9 @@ def new_order(cur, products):
     now = datetime.now()
     cur.execute(
         "INSERT INTO orders (order_id, customer_id, order_status, order_purchase_timestamp, "
-        "order_estimated_delivery_date) VALUES (%s, %s, 'created', %s, %s)",
-        (order_id, customer_id, now, now + timedelta(days=random.randint(7, 20))),
+        "order_estimated_delivery_date, order_channel) VALUES (%s, %s, 'created', %s, %s, %s)",
+        (order_id, customer_id, now, now + timedelta(days=random.randint(7, 20)),
+         random.choice(["web", "mobile", "store"])),
     )
     for item_id in range(1, random.randint(1, 3) + 1):
         product_id, seller_id, price = random.choice(products)
