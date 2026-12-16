@@ -17,6 +17,7 @@
     "decimal.handling.mode": "string",
     "time.precision.mode": "adaptive",
     "tombstones.on.delete": "true",
+    "poll.interval.ms": "100",
     "key.converter": "org.apache.kafka.connect.json.JsonConverter",
     "key.converter.schemas.enable": "false",
     "value.converter": "org.apache.kafka.connect.json.JsonConverter",

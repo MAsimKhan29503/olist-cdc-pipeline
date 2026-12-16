@@ -11,7 +11,6 @@ from collections import namedtuple
 from datetime import datetime, timedelta
 from decimal import Decimal
 import argparse
-
 import psycopg2
 from confluent_kafka import Consumer
 from psycopg2.extras import execute_values
@@ -20,6 +19,7 @@ BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "localhost:29092")
 TOPICS = ["olist.public.customers", "olist.public.orders", "olist.public.order_items"]
 GROUP_ID = "cdc-warehouse-consumer"
 BATCH_SIZE = 500
+POLL_TIMEOUT = float(os.getenv("POLL_TIMEOUT", "1.0"))  # seconds to wait for a batch
 EPOCH = datetime(1970, 1, 1)
 
 WAREHOUSE = dict(
@@ -208,7 +208,7 @@ def main():
     print("Consumer started. Press Ctrl+C to stop.")
     try:
         while True:
-            messages = consumer.consume(num_messages=BATCH_SIZE, timeout=1.0)
+            messages = consumer.consume(num_messages=BATCH_SIZE, timeout=POLL_TIMEOUT)
             if not messages:
                 continue
 
