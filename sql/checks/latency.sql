@@ -8,6 +8,6 @@ SELECT count(*) AS events,
 FROM (
     SELECT extract(epoch FROM ingested_at - to_timestamp(source_ts_ms / 1000.0))::double precision AS lat
     FROM cdc.change_log
-    WHERE change_id > :since
+    WHERE change_id > :since AND change_id <= :until
       AND op IN ('c', 'u', 'd')   -- real changes only, not snapshot rows
 ) t;
